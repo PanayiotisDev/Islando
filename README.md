@@ -30,6 +30,24 @@ Islando needs **Android 14 or newer** and a **camera hole in the middle** at the
 
 Updates are published here. Install the new file over the old one, and your settings stay. Get it only from this page: a copy from elsewhere may be changed.
 
+### Blocked by Play Protect?
+
+Your phone may say *App blocked to protect your device* and offer only OK. Islando asks for notification access and offers an accessibility service (full touch). In many countries Google blocks any app with one of these when it comes from a browser, a messaging app or a file manager. It does not mean that something harmful was found.
+
+**Install it from a computer.** Google's description of the block does not mention this way, but it has not been tested with Islando yet.
+
+1. On the computer, download the `.apk` file from the [newest release](https://github.com/PanayiotisDev/Islando/releases/latest) and Google's [platform tools](https://developer.android.com/tools/releases/platform-tools). Unpack the tools.
+2. On the phone, tap *Build number* seven times (on Samsung: Settings > About phone > Software information). Then turn on *USB debugging* in Developer options.
+3. Connect the phone by cable and allow the computer.
+4. Open PowerShell (Windows) or Terminal (Mac, Linux) in the folder of the tools, type `./adb install ` with a space at the end, drag the `.apk` file into the window and press Enter.
+5. Turn *USB debugging* off again.
+
+**On a Samsung phone** the cause can also be *Auto Blocker* (Settings > Security and privacy). It stops apps from outside the stores and commands over the cable. If you turn it off to install Islando, turn it back on afterwards.
+
+**Only as a last resort:** Play Protect can be turned off for a moment in the Play Store (your picture > Play Protect > Settings). It protects you from harmful apps. Do this only for the file from the release page above, and turn it back on right after.
+
+You can check Islando yourself: here are the [source code](https://github.com/PanayiotisDev/Islando) and [what happens with your data](PRIVACY.md).
+
 ## Support
 
 If Islando makes your day a little easier, you can [support it](https://github.com/sponsors/PanayiotisDev). It stays free for everyone either way.
