@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Islando</string>
+    <string name="listener_label">Islando media and notifications</string>
+    <string name="accessibility_label">Islando full touch</string>
+    <string name="accessibility_description">Places the island above the status bar so the whole pill can be tapped, and notices which app is open so that the island does not repeat what that app already shows. It does not read your screen, your typing or any app content.</string>
+    <string name="service_channel">Islando running</string>
+    <string name="service_title">Islando is on</string>
+    <string name="service_text">Tap to open settings</string>
+</resources>
