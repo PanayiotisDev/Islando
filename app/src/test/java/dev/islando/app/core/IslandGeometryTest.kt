@@ -380,4 +380,14 @@ class IslandGeometryTest {
         assertTrue(none.anchor.top >= 0f && none.anchor.bottom <= 103f)
         assertTrue(IslandGeometry(1080, 0, 3f, null).anchor.top >= 0f)
     }
+
+    @Test fun `on the stage the whole pill and the space below it react`() {
+        for (host in hosts) {
+            val g = s24(host).onStage()
+            val touch = g.touchAreas(compact).first()
+            assertEquals(0f, touch.top)
+            assertEquals(103f + 56 * 3, touch.bottom)
+            assertEquals("drawn as everywhere", s24(host).frameFor(compact), g.frameFor(compact))
+        }
+    }
 }

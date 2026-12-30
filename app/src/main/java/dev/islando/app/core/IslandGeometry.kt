@@ -87,7 +87,12 @@ data class IslandGeometry(
     val cutout: PxRect?,
     val calibration: CutoutCalibration = CutoutCalibration(),
     val host: OverlayHostKind = OverlayHostKind.APPLICATION_OVERLAY,
+    /** How far below the status bar a pill still reacts, on top of itself. */
+    val touchReachDp: Float = if (host == OverlayHostKind.APPLICATION_OVERLAY) TOUCH_LIP_DP else 0f,
 ) {
+    /** The same island drawn by the app in its own window, where nothing else wants the touches around it. */
+    fun onStage() = copy(host = OverlayHostKind.ACCESSIBILITY_OVERLAY, touchReachDp = STAGE_REACH_DP)
+
     /** The idle pill: exactly the camera hole, whatever size is chosen for the rest. */
     val anchor: PxRect = run {
         val hole = holeBounds()
@@ -219,11 +224,7 @@ data class IslandGeometry(
             state !is IslandUiState.NotificationPeek
         if (!isSmall) return windowAround(bounds, bounds.bottom, margin = 0f)
         val margin = SWELL_DP * density
-        val lip = if (host == OverlayHostKind.APPLICATION_OVERLAY) {
-            contentTopPx + TOUCH_LIP_DP * density
-        } else {
-            0f
-        }
+        val lip = if (touchReachDp > 0f) contentTopPx + touchReachDp * density else 0f
         return windowAround(bounds, max(bounds.bottom + margin, lip), margin)
     }
 
@@ -389,6 +390,7 @@ data class IslandGeometry(
         private const val CARD_MAX_WIDTH_DP = 400f
         private const val CARD_RADIUS_DP = 40f
         private const val TOUCH_LIP_DP = 16f
+        private const val STAGE_REACH_DP = 56f
         private const val SWELL_DP = 4f
         private const val STRETCH_DP = 16f
         private const val OVERSHOOT_DP = 10f

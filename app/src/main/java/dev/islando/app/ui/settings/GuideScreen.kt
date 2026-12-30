@@ -1,6 +1,7 @@
 package dev.islando.app.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +52,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.islando.app.R
@@ -70,6 +75,7 @@ import dev.islando.app.ui.island.GestureHint
 import dev.islando.app.ui.island.IslandOverlay
 import dev.islando.app.ui.island.SUCCESS_AT_MS
 import dev.islando.app.ui.island.motionScale
+import dev.islando.app.ui.theme.IslandTheme
 import kotlin.math.floor
 import kotlinx.coroutines.delay
 
@@ -177,7 +183,7 @@ internal fun GuideScreen(controller: IslandController, isOpen: Boolean, isFirstR
                 isFirstRun,
                 isDone = isDone || shown != step,
                 hasTapped = practice?.hasTapped == true,
-                hasFullTouch = host == OverlayHostKind.ACCESSIBILITY_OVERLAY,
+                hasFullTouch = host != OverlayHostKind.APPLICATION_OVERLAY,
                 warning = geometry?.cameraFit?.warning,
             )
         }
@@ -341,23 +347,22 @@ private fun Note(text: String) = Text(
     color = Family.colors.textMuted,
 )
 
-/** A fingertip that does over and over what is asked, where the finger belongs: on the island or right below it. */
-/** The gesture to make, over the stage. With full touch the finger is on the island itself, in the island's window. */
+/** The gesture to make, below the status bar: a real island without full touch reacts nowhere else. */
 @Composable
 internal fun GuideHint(controller: IslandController) {
     val practice by controller.practice.collectAsStateWithLifecycle()
     val geometry by controller.geometry.collectAsStateWithLifecycle()
     val host by controller.activeHost.collectAsStateWithLifecycle()
-    // A window of an app gets no touches on the status bar, whatever is allowed.
-    val place = geometry?.copy(host = OverlayHostKind.APPLICATION_OVERLAY) ?: return
+    val place = geometry ?: return
     val shown = practice ?: return
-    if (host == OverlayHostKind.ACCESSIBILITY_OVERLAY) return
+    if (host != OverlayHostKind.APPLICATION_OVERLAY) return
     GestureHint(shown, place, isOnIsland = false, Family.colors.onStage, edge = Color.Transparent)
 }
 
 /**
  * The island itself as long as its own window is not there, such as before anything is allowed. It leaves once it has
- * gone back into the camera.
+ * gone back into the camera. The status bar takes every touch on it, even those meant for the island below, so it
+ * hides while there is something to try.
  */
 @Composable
 internal fun StageIsland(controller: IslandController, isWanted: Boolean) {
@@ -368,14 +373,29 @@ internal fun StageIsland(controller: IslandController, isWanted: Boolean) {
     val state by controller.uiState.collectAsStateWithLifecycle()
     val geometry by controller.geometry.collectAsStateWithLifecycle()
     val style by controller.motionStyle.collectAsStateWithLifecycle()
-    val place = geometry?.copy(host = OverlayHostKind.APPLICATION_OVERLAY) ?: return
+    val practice by controller.practice.collectAsStateWithLifecycle()
+    val place = remember(geometry) { geometry?.onStage() } ?: return
     if (host != null) return
+    if (isWanted && practice != null) WithoutStatusBar()
+    val look = IslandTheme.look
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (constraints.maxWidth != place.screenWidthPx) return@BoxWithConstraints
         // It draws around the middle of its width, and the camera is not always in the middle of the screen.
         val shift = floor(place.anchor.centerX).toInt() - constraints.maxWidth / 2
         Box(Modifier.fillMaxSize().offset { IntOffset(shift, 0) }) {
             IslandOverlay(state, place, style, controller::onAction, onSettled = { if (!isWanted) isShown = false })
+            practice?.let { GestureHint(it, place, isOnIsland = true, look.finger, edge = look.fill) }
         }
+    }
+}
+
+@Composable
+private fun WithoutStatusBar() {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(WindowInsetsCompat.Type.statusBars())
+        onDispose { bars.show(WindowInsetsCompat.Type.statusBars()) }
     }
 }

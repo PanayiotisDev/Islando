@@ -4,11 +4,12 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -60,15 +61,20 @@ private val STEP = 0.2.dp
 /** The list gets the room; in the guide even an open player ends above the text. */
 internal enum class StageSize(val height: Dp) { LIST(82.dp), HOME(112.dp), GUIDE(168.dp) }
 
+/** Also while the bar is hidden, so that nothing moves when it goes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun statusBarHeight(): Dp = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+
 @Composable
 internal fun stageHeight(size: StageSize): Dp =
-    WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + size.height
+    statusBarHeight() + size.height
 
 /** The real island lies on these waves, which spread from it and follow its size. The last one reaches the sides and [size]. */
 @Composable
 internal fun IslandStage(controller: IslandController, size: StageSize) {
     val height = animateDpAsState(stageHeight(size), FamilyMotion.flow(STEP), label = "stage")
-    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBar = statusBarHeight()
     val pills = remember(controller) {
         combine(controller.geometry, controller.uiState, ::pillBounds).filterNotNull().distinctUntilChanged()
     }
