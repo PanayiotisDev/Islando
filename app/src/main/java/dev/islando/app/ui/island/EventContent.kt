@@ -125,14 +125,17 @@ internal fun EventContent(pulse: SystemPulse) {
             },
             right = { DoneCheck() },
         )
-        is SystemPulse.FlashlightChanged -> SwitchRow(
-            icon = R.drawable.ic_ui_torch,
-            description = stringResource(R.string.ui_flashlight),
-            isOn = pulse.isOn,
-            onColor = IslandTheme.look.primary,
-        )
+        is SystemPulse.FlashlightChanged -> TorchRow(pulse.isOn)
     }
 }
+
+@Composable
+internal fun TorchRow(isOn: Boolean) = SwitchRow(
+    icon = R.drawable.ic_ui_torch,
+    description = stringResource(R.string.ui_flashlight),
+    isOn = isOn,
+    onColor = IslandTheme.look.primary,
+)
 
 /** Only connected devices have more to show. */
 @Composable

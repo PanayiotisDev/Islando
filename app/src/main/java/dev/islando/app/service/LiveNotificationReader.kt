@@ -5,7 +5,9 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.app.Person
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.os.Bundle
@@ -34,6 +36,7 @@ import dev.islando.app.core.TimerSnapshot
 import dev.islando.app.data.PhoneState
 import dev.islando.app.data.isHangUpLabel
 import dev.islando.app.data.isPlainCall
+import dev.islando.app.data.isTorch
 import dev.islando.app.data.loadAppIcon
 import dev.islando.app.data.phoneState
 import dev.islando.app.data.shortValue
@@ -243,6 +246,7 @@ internal class LiveNotificationReader(private val context: Context) {
             notification.channelId in SCREEN_RECORDING_CHANNELS -> OngoingKind.SCREEN_RECORDING
             chronometer?.tag == SAMSUNG_STOPWATCH_TAG ||
                 notification.category == Notification.CATEGORY_STOPWATCH -> OngoingKind.STOPWATCH
+            isSystemTorch(sbn) -> OngoingKind.TORCH
             isPromoted || notification.category == Notification.CATEGORY_NAVIGATION -> OngoingKind.GENERAL
             progress != null -> OngoingKind.TRANSFER
             isChosen -> OngoingKind.PLAIN
@@ -282,19 +286,50 @@ internal class LiveNotificationReader(private val context: Context) {
             progress = progress,
             question = if (kind == OngoingKind.ASSISTANT) AssistantLink.questionOf(sbn.notification) else null,
             phase = if (kind == OngoingKind.ASSISTANT) AssistantLink.phaseOf(notification) else AssistantPhase.WORKING,
-            buttons = notification.buttons(sbn.packageName, if (kind == OngoingKind.ASSISTANT) MAX_CONTROLS else MAX_BUTTONS).ifEmpty {
-                if (kind == OngoingKind.SCREEN_RECORDING) {
-                    listOf(LiveButton(LiveButton.STOP, context.getString(R.string.ui_stop)))
-                } else {
-                    emptyList()
-                }
+            buttons = when (kind) {
+                OngoingKind.TORCH -> listOf(LiveButton(LiveButton.TORCH_OFF, context.getString(R.string.ui_turn_off)))
+                OngoingKind.ASSISTANT -> notification.buttons(sbn.packageName, MAX_CONTROLS)
+                OngoingKind.SCREEN_RECORDING -> notification.buttons(sbn.packageName)
+                    .ifEmpty { listOf(LiveButton(LiveButton.STOP, context.getString(R.string.ui_stop))) }
+                else -> notification.buttons(sbn.packageName)
             },
         )
+    }
+
+    /** Only the system's own: a torch app has to know what happens to its light. */
+    private fun isSystemTorch(sbn: StatusBarNotification): Boolean {
+        val notification = sbn.notification
+        val icon = notification.smallIcon?.takeIf { it.type == Icon.TYPE_RESOURCE }
+        return isSystemApp(sbn.packageName) && isTorch(
+            notification.extras.text(Notification.EXTRA_TITLE), notification.channelId, sbn.tag, icon?.name(sbn.packageName),
+        )
+    }
+
+    private fun isSystemApp(packageName: String): Boolean = try {
+        val info = context.packageManager.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))
+        info.flags and ApplicationInfo.FLAG_SYSTEM != 0
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    private fun Icon.name(owner: String): String? = try {
+        context.packageManager.getResourcesForApplication(resPackage.ifEmpty { owner }).getResourceEntryName(resId)
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    } catch (_: Resources.NotFoundException) {
+        null
     }
 
     /** The turn arrow or courier if there is one, else the icon of the app. */
     private fun Notification.activityIcon(sbn: StatusBarNotification): IslandImage? {
         getLargeIcon()?.let { return it.toImage("large:${sbn.key}:${sbn.postTime}") }
+        // Parts of the system have an icon that nobody has ever seen.
+        val glyph = smallIcon?.takeIf { it.type == Icon.TYPE_RESOURCE && isSystemApp(sbn.packageName) }
+        if (glyph != null && context.packageManager.getLaunchIntentForPackage(sbn.packageName) == null) {
+            return cached("glyph:${sbn.packageName}:${glyph.resId}") { key ->
+                glyph.toImage(key)?.let { IslandImage(key, it.bitmap, isGlyph = true) }
+            }
+        }
         return cached("app:${sbn.packageName}") {
             context.packageManager.loadAppIcon(sbn.packageName) ?: smallIcon?.toImage(it)
         }

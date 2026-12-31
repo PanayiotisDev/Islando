@@ -22,6 +22,7 @@ import dev.islando.app.data.NotificationGate
 import dev.islando.app.data.PostedNotification
 import dev.islando.app.data.isChosenActivity
 import dev.islando.app.data.loadAppIcon
+import dev.islando.app.data.turnTorchOff
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -147,6 +148,11 @@ class IslandNotificationListener : NotificationListenerService(), NotificationOp
     override fun press(key: String, button: LiveButton) {
         if (button.index == LiveButton.STOP) {
             open(key)
+            return
+        }
+        if (button.index == LiveButton.TORCH_OFF) {
+            // On a Galaxy S24 nothing happened when the island pressed the button of the system.
+            if (!turnTorchOff(this)) active(key)?.actions?.firstOrNull()?.actionIntent?.sendFromIsland(this)
             return
         }
         val action = active(key)?.actions?.getOrNull(button.index) ?: return

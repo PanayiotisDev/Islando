@@ -33,6 +33,7 @@ A **pill** has content only left and right of the camera and is equally wide on 
 - **Calls:** any `CallStyle` notification. Samsung's phone app gives no usable buttons, so with the optional permission the island uses `TelecomManager`.
 - **Timers and recorders of Samsung** are read from extras of their notification that are not a public interface. If Samsung changes them, they disappear from the island and nothing else breaks.
 - **Other activities:** stopwatches, navigation, transfers with progress and Android's live notifications. Anything else that lasts, only for apps the user chose.
+- **Torch:** some phones show a system notification while the light is on. The island recognises it by its names (`data/Torch.kt`) and turns the light off itself, because the button of that notification may not react to other apps.
 - **Messages:** only apps the user chose. Replies go to the notification's own `RemoteInput`.
 - **Ringer:** Android reports a volume change and a mode change for the same slide; `RingerSlide` picks one.
 - **Mimic**, another app of the author, gives its progress and questions in a private form (`AssistantLink.kt`).

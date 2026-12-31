@@ -10,7 +10,12 @@ import kotlin.math.abs
  * only so that JVM tests need no graphics stack.
  */
 @Immutable
-class IslandImage(val key: String, val bitmap: ImageBitmap?) {
+class IslandImage(
+    val key: String,
+    val bitmap: ImageBitmap?,
+    /** Only a shape, to be drawn in one colour. */
+    val isGlyph: Boolean = false,
+) {
     override fun equals(other: Any?) = other is IslandImage && other.key == key
     override fun hashCode() = key.hashCode()
     override fun toString() = "IslandImage($key)"
@@ -121,7 +126,7 @@ data class TimerSnapshot(
 
 /** [ASSISTANT]: Mimic, another app of the author, works in the app that is open. */
 enum class OngoingKind {
-    VOICE_RECORDING, SCREEN_RECORDING, STOPWATCH, TRANSFER, GENERAL, ASSISTANT,
+    VOICE_RECORDING, SCREEN_RECORDING, STOPWATCH, TORCH, TRANSFER, GENERAL, ASSISTANT,
 
     /** Any lasting notification of an app that the user chose. */
     PLAIN,
@@ -133,6 +138,9 @@ data class LiveButton(val index: Int, val label: String, val icon: IslandImage? 
     companion object {
         /** Stands for touching the notification itself. */
         const val STOP = -1
+
+        /** The island turns the light off itself. */
+        const val TORCH_OFF = -2
     }
 }
 

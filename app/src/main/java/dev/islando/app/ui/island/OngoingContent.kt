@@ -58,6 +58,7 @@ internal val OngoingKind.label: Int
         OngoingKind.VOICE_RECORDING -> R.string.ui_voice_recording
         OngoingKind.SCREEN_RECORDING -> R.string.ui_screen_recording
         OngoingKind.STOPWATCH -> R.string.ui_stopwatch
+        OngoingKind.TORCH -> R.string.ui_flashlight
         OngoingKind.TRANSFER,
         OngoingKind.GENERAL,
         OngoingKind.PLAIN,
@@ -72,11 +73,12 @@ private val OngoingSnapshot.color: Color
     get() = when (kind) {
         OngoingKind.VOICE_RECORDING, OngoingKind.SCREEN_RECORDING -> IslandTheme.look.red
         OngoingKind.STOPWATCH -> IslandTheme.look.time
-        OngoingKind.TRANSFER, OngoingKind.GENERAL, OngoingKind.PLAIN, OngoingKind.ASSISTANT -> IslandTheme.look.primary
+        OngoingKind.TORCH, OngoingKind.TRANSFER, OngoingKind.GENERAL, OngoingKind.PLAIN,
+        OngoingKind.ASSISTANT -> IslandTheme.look.primary
     }
 
 @Composable
-internal fun CompactOngoing(activity: OngoingSnapshot) = EventRow(
+internal fun CompactOngoing(activity: OngoingSnapshot) = if (activity.kind == OngoingKind.TORCH) TorchRow(isOn = true) else EventRow(
     left = { OngoingMark(activity, isSmall = true) },
     right = {
         when {
@@ -119,6 +121,8 @@ internal fun OngoingMark(activity: OngoingSnapshot, isSmall: Boolean) {
         }
         OngoingKind.STOPWATCH ->
             Glyph(R.drawable.ic_ui_stopwatch, size, activity.color)
+        OngoingKind.TORCH ->
+            Glyph(R.drawable.ic_ui_torch, size, activity.color)
         OngoingKind.TRANSFER, OngoingKind.GENERAL, OngoingKind.PLAIN, OngoingKind.ASSISTANT -> AppImage(
             activity.icon,
             Modifier.size(size).clip(RoundedCornerShape(if (isSmall) 5.dp else 10.dp)),
@@ -225,15 +229,16 @@ internal fun NotificationButton(button: LiveButton, isEnabled: Boolean, onClick:
     }
 }
 
-/** An icon in its own shape, or in one colour. */
+/** An icon in its own colours, or in one. */
 @Composable
 internal fun AppImage(image: IslandImage?, modifier: Modifier, tint: Color? = null) {
     val bitmap = image?.bitmap ?: return
+    val color = tint ?: IslandTheme.look.primary.takeIf { image.isGlyph }
     Image(
         bitmap = bitmap,
         contentDescription = null,
         modifier = modifier,
-        colorFilter = tint?.let(ColorFilter::tint),
+        colorFilter = color?.let(ColorFilter::tint),
         filterQuality = FilterQuality.Medium,
     )
 }

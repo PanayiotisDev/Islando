@@ -51,6 +51,7 @@ import dev.islando.app.core.MediaSnapshot
 import dev.islando.app.core.MessageSnapshot
 import dev.islando.app.core.MotionStyle
 import dev.islando.app.core.NotifiedActivity
+import dev.islando.app.core.OngoingKind
 import dev.islando.app.core.OngoingSnapshot
 import dev.islando.app.core.PxRect
 import dev.islando.app.core.SystemPulse
@@ -196,6 +197,9 @@ private sealed interface LayerId {
         val variant: String? = null,
     ) : LayerId
     data object Tick : LayerId
+
+    /** Shared by the message that the light went on and the activity that stays after it. */
+    data object Torch : LayerId
     data class Banner(val notificationKey: String) : LayerId
     data class Pulse(
         val kind: Class<out SystemPulse>,
@@ -209,11 +213,11 @@ private fun IslandUiState.layerIds(style: MotionStyle): List<LayerId> = when (th
     IslandUiState.Hidden, IslandUiState.Idle, IslandUiState.Recallable -> emptyList()
     is IslandUiState.CompactMedia -> listOf(LayerId.ArtAndBars)
     is IslandUiState.ExpandedMedia -> listOf(LayerId.Player, LayerId.ArtAndBars)
-    is IslandUiState.CompactLive -> listOf(activity.layerId(isExpanded = false))
+    is IslandUiState.CompactLive -> listOf(if (light != null) LayerId.Torch else activity.layerId(isExpanded = false))
     is IslandUiState.ExpandedLive -> listOf(activity.layerId(isExpanded = true))
     is IslandUiState.NotificationPeek -> listOf(LayerId.Banner(notification.key))
     IslandUiState.Succeeded -> listOf(LayerId.Tick)
-    is IslandUiState.EventPulse -> {
+    is IslandUiState.EventPulse -> if (light != null) listOf(LayerId.Torch) else {
         // One content whose parts turn into each other, or one that replaces the other.
         val morphs = style == MotionStyle.ELASTIC
         val variant = when (val pulse = pulse) {
@@ -226,6 +230,14 @@ private fun IslandUiState.layerIds(style: MotionStyle): List<LayerId> = when (th
         listOf(LayerId.Pulse(if (morphs) pulse.layerKind else pulse.javaClass, variant, isExpanded))
     }
 }
+
+/** Whether the light is on, where the pill is about it. */
+private val IslandUiState.light: Boolean?
+    get() = when (this) {
+        is IslandUiState.EventPulse -> (pulse as? SystemPulse.FlashlightChanged)?.isOn
+        is IslandUiState.CompactLive -> true.takeIf { (activity as? OngoingSnapshot)?.kind == OngoingKind.TORCH }
+        else -> null
+    }
 
 /** Everything about the ringer is one content, whose parts turn into each other. */
 private val SystemPulse.layerKind: Class<out SystemPulse>
@@ -348,7 +360,9 @@ private fun ContentLayer(
         LocalDensity provides if (state.isCard) density else Density(density.density, 1f),
     ) {
         Box(modifier) {
-            when (state) {
+            // One place for both, or the content would fade in again when the message turns into the activity.
+            val light = state.light
+            if (light != null) TorchRow(light) else when (state) {
                 is IslandUiState.ExpandedMedia ->
                     ExpandedMediaContent(state.media, isCurrent, onAction)
                 is IslandUiState.CompactLive -> CompactLiveContent(state.activity)
